@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import {
   DndContext,
@@ -156,7 +156,7 @@ function List({ list, cards, onCardClick, onAddCard, onEditList, onDeleteList })
 
       <button
         onClick={() => onAddCard(list.id)}
-        className="w-full p-2 text-left text-gray-600 hover:bg-gray-200 rounded text-sm font-medium transition-colors"
+        className="w-full mt-3 p-2 text-left text-gray-600 hover:bg-gray-200 rounded text-sm font-medium transition-colors"
       >
         + Add a card
       </button>
@@ -179,11 +179,12 @@ function CardModal({ card, isOpen, onClose, onUpdateCard }) {
     { id: 4, name: 'Alice Brown' }
   ];
 
-  useMemo(() => card || {}, [card]);
-
-  if (cardIdForSync && editedCard?.id !== cardIdForSync) {
-    setEditedCard(card);
-  }
+  useEffect(() => {
+    if (cardIdForSync && editedCard?.id !== cardIdForSync) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setEditedCard(card);
+    }
+  }, [cardIdForSync, card, editedCard?.id]);
 
   const handleSave = () => {
     onUpdateCard(editedCard);
@@ -550,14 +551,31 @@ export default function Board() {
     })
   );
 
-  try {
-    throw new Error('Fallback to mock data');
-  } catch {
-    // Use mock data for demonstration
-    setLists(mockLists);
-    setCards(mockCards);
-    setUser(mockUser);
-  }
+  const loadData = useCallback(async () => {
+    try {
+      const [listsRes, cardsRes] = await Promise.all([
+        axios.get(`${API}/lists`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        }),
+        axios.get(`${API}/cards`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        })
+      ]);
+
+      setLists(listsRes.data);
+      setCards(cardsRes.data);
+    } catch {
+      // Use mock data for demonstration
+      setLists(mockLists);
+      setCards(mockCards);
+      setUser(mockUser);
+    }
+  }, [API]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadData();
+  }, [loadData]);
 
   const handleDragStart = (event) => {
     setActiveId(event.active.id);
@@ -803,7 +821,7 @@ export default function Board() {
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
-          <div className="flex gap-12 overflow-x-auto pb-6">
+          <div className="flex gap-16 space-x-6 overflow-x-auto pb-6 pr-6">
             <SortableContext
               items={lists.map(l => `list-${l.id}`)}
               strategy={horizontalListSortingStrategy}
